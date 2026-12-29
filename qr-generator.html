@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>QR Generator</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root { color-scheme: light; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background: #fff; color: #1d1d1f; min-height: 100vh; min-height: 100dvh; }
+  .card { min-height: 100vh; min-height: 100dvh; width: 100%; padding: clamp(24px, 6vw, 80px) clamp(20px, 8vw, 140px); display: grid; grid-template-columns: minmax(220px, 0.8fr) minmax(280px, 1.2fr); grid-template-rows: auto 1fr; column-gap: clamp(40px, 9vw, 160px); align-items: center; }
+  h1 { grid-column: 1 / -1; font-size: clamp(24px, 3vw, 42px); font-weight: 600; letter-spacing: -1px; text-align: left; align-self: end; margin-bottom: clamp(12px, 3vw, 34px); }
+  .controls { grid-column: 1; grid-row: 2; align-self: stretch; width: 100%; display: flex; flex-direction: column; }
+  .preview { grid-column: 2; grid-row: 2; align-self: center; width: 100%; text-align: center; }
+  label { font-size: 14px; font-weight: 600; color: #6e6e73; display: block; margin-bottom: 8px; }
+  input[type="text"], input[type="number"] { width: 100%; padding: 13px 14px; border: 0; border-radius: 0; background: #f5f5f7; font-size: 16px; margin-bottom: 24px; outline: none; }
+  input[type="text"]:focus, input[type="number"]:focus { background: #ededf2; }
+  input[type="color"] { width: 100%; height: 42px; padding: 4px; border: 0; border-radius: 0; background: #f5f5f7; cursor: pointer; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-bottom: 4px; }
+  select { width: 100%; padding: 13px 14px; border: 0; border-radius: 0; background: #f5f5f7; color: #1d1d1f; font-size: 15px; outline: none; cursor: pointer; }
+  select:focus { background: #ededf2; }
+  button { width: 100%; padding: 13px 16px; border: 0; border-radius: 0; background: #007aff; color: #fff; font-size: 15px; font-weight: 500; cursor: pointer; transition: background 0.2s; }
+  button:hover { background: #0062cc; }
+  button:disabled { background: #c7c7cc; cursor: not-allowed; }
+  #qr-container { margin: 0 0 24px; text-align: center; min-height: min(48vw, 420px); display: flex; align-items: center; justify-content: center; flex-direction: column; }
+  #qr-container canvas, #qr-container img { max-width: 100%; height: auto; image-rendering: crisp-edges; background: #fff; padding: 0; border-radius: 0; }
+  .empty { color: #8e8e93; font-size: 14px; text-align: center; }
+  .download { margin-top: 12px; padding: 12px 16px; font-size: 13px; background: transparent; color: #007aff; border-radius: 0; cursor: pointer; border: 0; }
+  .download:hover { background: #f5f5f7; }
+  .download:disabled { opacity: 0.5; cursor: not-allowed; }
+  .download-card { color: #1d1d1f; background: #f5f5f7; }
+  .download-card:hover { background: #ededf2; }
+  .download-options { margin-top: 12px; padding: 0; }
+  .hint { font-size: 12px; color: #8e8e93; text-align: left; margin-top: 16px; }
+  @media (max-width: 700px) {
+    .card { display: block; padding: 28px 20px 36px; }
+    h1 { margin-bottom: 40px; }
+    .controls, .preview { width: 100%; }
+    #qr-container { min-height: 56vw; margin-top: 40px; }
+    .hint { text-align: center; }
+  }
+</style>
+</head>
+<body>
+
+<div class="card">
+  <h1>QR Generator</h1>
+
+  <div class="controls">
+    <label for="text">Text / URL</label>
+    <input type="text" id="text" placeholder="Enter text or URL" maxlength="500">
+
+    <label for="card-title">Card title</label>
+    <input type="text" id="card-title" value="Scan to Open " maxlength="80">
+
+    <div class="row">
+      <div>
+        <label for="size">Size (px)</label>
+        <input type="number" id="size" value="256" min="128" max="1024" step="32">
+      </div>
+      <div>
+        <label for="fg">QR Color</label>
+        <input type="color" id="fg" value="#000000" title="Choose QR color">
+      </div>
+    </div>
+
+    <div class="row">
+      <div>
+        <label for="bg">Background</label>
+        <input type="color" id="bg" value="#ffffff" title="Choose background color">
+      </div>
+      <div>
+        <label for="correction">Error Correction</label>
+        <select id="correction">
+          <option value="L">Low — smallest QR</option>
+          <option value="M" selected>Medium — recommended</option>
+          <option value="Q">Quartile — more resilient</option>
+          <option value="H">High — maximum resilience</option>
+        </select>
+      </div>
+    </div>
+
+    <p class="hint">Generated locally &mdash; no data leaves your device.</p>
+
+    <div class="download-options">
+      <button class="download download-card" id="download" disabled>Download</button>
+    </div>
+  </div>
+
+  <div class="preview">
+    <div id="qr-container">
+      <div class="empty">Your QR code will appear here</div>
+    </div>
+
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+  const textInput = document.getElementById('text');
+  const cardTitleInput = document.getElementById('card-title');
+  const sizeInput = document.getElementById('size');
+  const fgInput = document.getElementById('fg');
+  const bgInput = document.getElementById('bg');
+  const correctionInput = document.getElementById('correction');
+  const downloadCardBtn = document.getElementById('download');
+  const qrContainer = document.getElementById('qr-container');
+
+  let currentDataUrl = null;
+  let currentText = '';
+  let generatedAt = null;
+
+  function showLibraryError() {
+    qrContainer.innerHTML = '<div class="empty">Could not load the QR generator. Check your internet connection and reload.</div>';
+  }
+
+  function clearQR() {
+    qrContainer.innerHTML = '';
+    const empty = document.createElement('div');
+    empty.className = 'empty';
+    empty.textContent = 'Your QR code will appear here';
+    qrContainer.appendChild(empty);
+    currentDataUrl = null;
+    currentText = '';
+    generatedAt = null;
+    downloadCardBtn.disabled = true;
+  }
+
+  function renderQR(canvas) {
+    qrContainer.innerHTML = '';
+    qrContainer.appendChild(canvas);
+    currentDataUrl = canvas.toDataURL('image/png');
+  }
+
+  function generateQR() {
+    const text = textInput.value.trim();
+    if (!text) {
+      clearQR();
+      return;
+    }
+    const size = parseInt(sizeInput.value, 10) || 256;
+    const fg = fgInput.value || '#000000';
+    const bg = bgInput.value || '#ffffff';
+    const correction = correctionInput.value || 'M';
+
+    if (typeof QRCode === 'undefined') {
+      showLibraryError();
+      return;
+    }
+
+    qrContainer.innerHTML = '';
+
+    const qr = document.createElement('div');
+    qrContainer.appendChild(qr);
+
+    try {
+      new QRCode(qr, {
+        text,
+        width: size,
+        height: size,
+        colorDark: fg,
+        colorLight: bg,
+        correctLevel: QRCode.CorrectLevel[correction]
+      });
+      const canvas = qr.querySelector('canvas');
+      const image = qr.querySelector('img');
+      currentDataUrl = canvas ? canvas.toDataURL('image/png') : image.src;
+      currentText = text;
+      generatedAt = new Date();
+      downloadCardBtn.disabled = false;
+    } catch (err) {
+      qrContainer.innerHTML = '<div class="empty">Failed to generate QR code.</div>';
+      currentDataUrl = null;
+      currentText = '';
+      generatedAt = null;
+      downloadCardBtn.disabled = true;
+    }
+
+  }
+
+  function wrapCanvasText(ctx, value, maxWidth) {
+    const lines = [];
+    let line = '';
+
+    for (const char of value) {
+      const testLine = line + char;
+      if (line && ctx.measureText(testLine).width > maxWidth) {
+        lines.push(line);
+        line = char;
+      } else {
+        line = testLine;
+      }
+    }
+    if (line) lines.push(line);
+    return lines.length ? lines : [''];
+  }
+
+  async function createCardDataUrl() {
+    if (!currentDataUrl || !currentText || !generatedAt) return null;
+
+    const card = document.createElement('canvas');
+    const ctx = card.getContext('2d');
+    const width = 1200;
+    const outputScale = 2;
+    const padding = 90;
+    const qrSize = 780;
+    const linkMaxWidth = width - padding * 2;
+    const dateText = generatedAt.toLocaleString(undefined, {
+      dateStyle: 'medium',
+      timeStyle: 'short'
+    });
+
+    ctx.font = '600 28px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+    const linkLines = wrapCanvasText(ctx, currentText, linkMaxWidth);
+    const footerTop = 1015;
+    const height = 1210 + Math.max(0, linkLines.length - 1) * 42;
+    card.width = width * outputScale;
+    card.height = height * outputScale;
+    ctx.scale(outputScale, outputScale);
+
+    // Flat page-inspired card background
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, width, height);
+    ctx.fillStyle = '#007aff';
+    ctx.fillRect(0, 0, width, 16);
+
+    // Optional user-defined card heading
+    const cardTitle = cardTitleInput.value.trim();
+    ctx.textAlign = 'center';
+    let qrTop = 82;
+    if (cardTitle) {
+      ctx.fillStyle = '#1d1d1f';
+      ctx.font = '600 40px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+      ctx.fillText(cardTitle, width / 2, 95);
+      qrTop = 175;
+    }
+
+    // Generate a fresh high-resolution QR for the card.
+    const qrSource = document.createElement('div');
+    qrSource.style.position = 'fixed';
+    qrSource.style.left = '-10000px';
+    qrSource.style.top = '-10000px';
+    document.body.appendChild(qrSource);
+    new QRCode(qrSource, {
+      text: currentText,
+      width: 1600,
+      height: 1600,
+      colorDark: fgInput.value || '#000000',
+      colorLight: bgInput.value || '#ffffff',
+      correctLevel: QRCode.CorrectLevel[correctionInput.value || 'M']
+    });
+    const highResCanvas = qrSource.querySelector('canvas');
+    const highResImage = qrSource.querySelector('img');
+    const highResDataUrl = highResCanvas
+      ? highResCanvas.toDataURL('image/png')
+      : highResImage.src;
+    qrSource.remove();
+
+    // QR image
+    const qrImage = new Image();
+    await new Promise((resolve, reject) => {
+      qrImage.onload = resolve;
+      qrImage.onerror = reject;
+      qrImage.src = highResDataUrl;
+    });
+    const qrX = (width - qrSize) / 2;
+    ctx.drawImage(qrImage, qrX, qrTop, qrSize, qrSize);
+
+    // Flat footer area, matching the page's input surfaces
+    ctx.fillStyle = '#f5f5f7';
+    ctx.fillRect(0, footerTop, width, height - footerTop);
+
+    // Metadata and actual link at the bottom
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#6e6e73';
+    ctx.font = '500 21px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+    ctx.fillText('Generated ' + dateText, padding, footerTop + 58);
+
+    ctx.fillStyle = '#1d1d1f';
+    ctx.font = '600 27px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+    let y = footerTop + 112;
+    for (const line of linkLines) {
+      ctx.fillText(line, padding, y);
+      y += 42;
+    }
+
+    return card.toDataURL('image/png');
+  }
+
+  downloadCardBtn.addEventListener('click', async () => {
+    downloadCardBtn.disabled = true;
+    downloadCardBtn.textContent = 'Preparing card...';
+    try {
+      const cardDataUrl = await createCardDataUrl();
+      if (cardDataUrl) {
+        const link = document.createElement('a');
+        link.download = 'qr-card.png';
+        link.href = cardDataUrl;
+        link.click();
+      }
+    } catch (err) {
+      alert('Could not create the QR card.');
+    } finally {
+      downloadCardBtn.disabled = false;
+      downloadCardBtn.textContent = 'Download';
+    }
+  });
+
+  // Generate automatically as the content or settings change.
+  let generateTimer;
+  function scheduleGenerate() {
+    clearTimeout(generateTimer);
+    generateTimer = setTimeout(generateQR, 250);
+  }
+
+  [textInput, cardTitleInput, sizeInput, fgInput, bgInput, correctionInput].forEach((input) => {
+    input.addEventListener('input', scheduleGenerate);
+    input.addEventListener('change', scheduleGenerate);
+  });
+
+  // The CDN script creates the global QRCode constructor.
+  window.addEventListener('load', () => {
+    if (typeof QRCode === 'undefined') showLibraryError();
+    else if (textInput.value.trim()) generateQR();
+  });
+</script>
+
+</body>
+</html>

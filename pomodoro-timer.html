@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pomodoro Timer</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    :root { color-scheme: light; }
+    body {
+      min-height: 100vh;
+      min-height: 100dvh;
+      background: #fff;
+      color: #1d1d1f;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+    .page {
+      min-height: 100vh;
+      min-height: 100dvh;
+      padding: clamp(28px, 6vw, 76px) clamp(20px, 8vw, 140px);
+      display: grid;
+      grid-template-columns: minmax(220px, .8fr) minmax(280px, 1.2fr);
+      grid-template-rows: auto 1fr;
+      gap: 24px clamp(40px, 9vw, 160px);
+      align-items: center;
+    }
+    h1 {
+      grid-column: 1 / -1;
+      align-self: end;
+      font-size: clamp(30px, 4vw, 52px);
+      letter-spacing: -1.8px;
+      font-weight: 600;
+    }
+    .controls { grid-column: 1; grid-row: 2; align-self: center; }
+    .timer-panel { grid-column: 2; grid-row: 2; text-align: center; }
+    label {
+      display: block;
+      margin-bottom: 8px;
+      color: #6e6e73;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .presets {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 28px;
+    }
+    .preset, button {
+      border: 0;
+      border-radius: 0;
+      cursor: pointer;
+      font: inherit;
+    }
+    .preset {
+      padding: 12px 8px;
+      background: #f5f5f7;
+      color: #6e6e73;
+      font-size: 13px;
+    }
+    .preset.active, .preset:hover { background: #007aff; color: #fff; }
+    .custom {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      margin-bottom: 26px;
+    }
+    input {
+      width: 100%;
+      padding: 13px 14px;
+      border: 0;
+      outline: 0;
+      background: #f5f5f7;
+      color: #1d1d1f;
+      font-size: 16px;
+    }
+    input:focus { background: #ededf2; }
+    .button-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .primary {
+      padding: 14px 16px;
+      background: #007aff;
+      color: #fff;
+      font-size: 15px;
+      font-weight: 500;
+    }
+    .primary:hover { background: #0062cc; }
+    .secondary {
+      padding: 14px 16px;
+      background: #f5f5f7;
+      color: #1d1d1f;
+      font-size: 15px;
+    }
+    .secondary:hover { background: #ededf2; }
+    .hint { margin-top: 16px; color: #8e8e93; font-size: 12px; }
+    .mode {
+      color: #007aff;
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: .04em;
+      text-transform: uppercase;
+    }
+    #time {
+      margin: 16px 0 18px;
+      font-size: clamp(78px, 13vw, 170px);
+      line-height: .9;
+      letter-spacing: -6px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+    .session { color: #6e6e73; font-size: 14px; }
+    .skip {
+      width: auto;
+      margin-top: 24px;
+      padding: 11px 20px;
+      background: transparent;
+      color: #007aff;
+      font-size: 14px;
+    }
+    .skip:hover { background: #f5f5f7; }
+    @media (max-width: 700px) {
+      .page { display: block; padding: 28px 20px 36px; }
+      h1 { margin-bottom: 48px; }
+      .timer-panel { margin-top: 64px; }
+      #time { font-size: 86px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <h1>Pomodoro Timer</h1>
+
+    <section class="controls">
+      <label>Quick presets</label>
+      <div class="presets">
+        <button class="preset active" data-work="25" data-break="5">25 / 5</button>
+        <button class="preset" data-work="50" data-break="10">50 / 10</button>
+        <button class="preset" data-work="90" data-break="20">90 / 20</button>
+      </div>
+
+      <div class="custom">
+        <div>
+          <label for="work">Focus (min)</label>
+          <input id="work" type="number" value="25" min="1" max="180">
+        </div>
+        <div>
+          <label for="break">Break (min)</label>
+          <input id="break" type="number" value="5" min="1" max="60">
+        </div>
+      </div>
+
+      <div class="button-row">
+        <button class="primary" id="start">Start</button>
+        <button class="secondary" id="reset">Reset</button>
+      </div>
+      <p class="hint">Runs locally in your browser. No data leaves this page.</p>
+    </section>
+
+    <section class="timer-panel">
+      <div class="mode" id="mode">Focus time</div>
+      <div id="time">25:00</div>
+      <div class="session">Sessions completed: <strong id="sessions">0</strong></div>
+      <button class="skip" id="skip">Skip phase →</button>
+    </section>
+  </main>
+
+  <script>
+    const workInput = document.getElementById('work');
+    const breakInput = document.getElementById('break');
+    const startButton = document.getElementById('start');
+    const resetButton = document.getElementById('reset');
+    const skipButton = document.getElementById('skip');
+    const timeDisplay = document.getElementById('time');
+    const modeDisplay = document.getElementById('mode');
+    const sessionsDisplay = document.getElementById('sessions');
+    const presets = document.querySelectorAll('.preset');
+
+    let phase = 'work';
+    let secondsLeft = 25 * 60;
+    let timer = null;
+    let sessions = 0;
+
+    function minutes(value, fallback) {
+      const number = Number(value);
+      return Number.isFinite(number) && number > 0 ? Math.min(number, 180) : fallback;
+    }
+
+    function updateDisplay() {
+      const mins = Math.floor(secondsLeft / 60).toString().padStart(2, '0');
+      const secs = (secondsLeft % 60).toString().padStart(2, '0');
+      timeDisplay.textContent = `${mins}:${secs}`;
+      modeDisplay.textContent = phase === 'work' ? 'Focus time' : 'Break time';
+      document.title = `${mins}:${secs} — Pomodoro Timer`;
+    }
+
+    function setPhase(nextPhase) {
+      phase = nextPhase;
+      const duration = phase === 'work'
+        ? minutes(workInput.value, 25)
+        : minutes(breakInput.value, 5);
+      secondsLeft = duration * 60;
+      updateDisplay();
+    }
+
+    function finishPhase() {
+      if (phase === 'work') {
+        sessions += 1;
+        sessionsDisplay.textContent = sessions;
+      }
+      setPhase(phase === 'work' ? 'break' : 'work');
+      if (timer) startTimer();
+    }
+
+    function startTimer() {
+      if (timer) clearInterval(timer);
+      timer = setInterval(() => {
+        secondsLeft -= 1;
+        if (secondsLeft <= 0) finishPhase();
+        updateDisplay();
+      }, 1000);
+      startButton.textContent = 'Pause';
+    }
+
+    startButton.addEventListener('click', () => {
+      if (timer) {
+        clearInterval(timer);
+        timer = null;
+        startButton.textContent = 'Start';
+      } else {
+        startTimer();
+      }
+    });
+
+    resetButton.addEventListener('click', () => {
+      if (timer) clearInterval(timer);
+      timer = null;
+      sessions = 0;
+      sessionsDisplay.textContent = '0';
+      setPhase('work');
+      startButton.textContent = 'Start';
+    });
+
+    skipButton.addEventListener('click', () => {
+      setPhase(phase === 'work' ? 'break' : 'work');
+    });
+
+    presets.forEach(preset => {
+      preset.addEventListener('click', () => {
+        presets.forEach(item => item.classList.remove('active'));
+        preset.classList.add('active');
+        workInput.value = preset.dataset.work;
+        breakInput.value = preset.dataset.break;
+        if (!timer) setPhase('work');
+      });
+    });
+
+    [workInput, breakInput].forEach(input => {
+      input.addEventListener('change', () => {
+        presets.forEach(preset => preset.classList.remove('active'));
+        if (!timer) setPhase(phase);
+      });
+    });
+
+    updateDisplay();
+  </script>
+</body>
+</html>

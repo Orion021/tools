@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Random Number Generator</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    :root { color-scheme: light; }
+    body {
+      min-height: 100vh;
+      min-height: 100dvh;
+      background: #fff;
+      color: #1d1d1f;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+    .page {
+      min-height: 100vh;
+      min-height: 100dvh;
+      padding: clamp(28px, 6vw, 76px) clamp(20px, 8vw, 140px);
+      display: grid;
+      grid-template-columns: minmax(220px, .8fr) minmax(280px, 1.2fr);
+      grid-template-rows: auto 1fr;
+      gap: 24px clamp(40px, 9vw, 160px);
+      align-items: center;
+    }
+    h1 {
+      grid-column: 1 / -1;
+      align-self: end;
+      font-size: clamp(30px, 4vw, 52px);
+      letter-spacing: -1.8px;
+      font-weight: 600;
+    }
+    .controls { grid-column: 1; grid-row: 2; align-self: center; }
+    .result-panel { grid-column: 2; grid-row: 2; text-align: center; }
+    label {
+      display: block;
+      margin-bottom: 8px;
+      color: #6e6e73;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    input {
+      width: 100%;
+      padding: 14px;
+      margin-bottom: 24px;
+      border: 0;
+      border-radius: 0;
+      outline: 0;
+      background: #f5f5f7;
+      color: #1d1d1f;
+      font-size: 17px;
+    }
+    input:focus { background: #ededf2; }
+    button {
+      width: 100%;
+      padding: 14px 16px;
+      border: 0;
+      border-radius: 0;
+      background: #007aff;
+      color: #fff;
+      font-size: 15px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    button:hover { background: #0062cc; }
+    .hint {
+      margin-top: 16px;
+      color: #8e8e93;
+      font-size: 12px;
+    }
+    .result-label {
+      color: #007aff;
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: .04em;
+      text-transform: uppercase;
+    }
+    #result {
+      margin: 16px 0 22px;
+      font-size: clamp(72px, 11vw, 150px);
+      line-height: .95;
+      letter-spacing: -5px;
+      font-weight: 600;
+      overflow-wrap: anywhere;
+    }
+    .copy {
+      width: auto;
+      padding: 12px 22px;
+      background: #f5f5f7;
+      color: #1d1d1f;
+    }
+    .copy:hover { background: #ededf2; }
+    @media (max-width: 700px) {
+      .page { display: block; padding: 28px 20px 36px; }
+      h1 { margin-bottom: 48px; }
+      .result-panel { margin-top: 64px; }
+      #result { font-size: 84px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <h1>Random Number Generator</h1>
+
+    <section class="controls">
+      <label for="minimum">Minimum</label>
+      <input id="minimum" type="number" value="1" step="1">
+
+      <label for="maximum">Maximum</label>
+      <input id="maximum" type="number" value="100" step="1">
+
+      <button id="generate">Generate Number</button>
+      <p class="hint">Numbers are generated locally on your device.</p>
+    </section>
+
+    <section class="result-panel">
+      <div class="result-label">Your number</div>
+      <div id="result" aria-live="polite">—</div>
+      <button class="copy" id="copy" disabled>Copy number</button>
+    </section>
+  </main>
+
+  <script>
+    const minimumInput = document.getElementById('minimum');
+    const maximumInput = document.getElementById('maximum');
+    const generateButton = document.getElementById('generate');
+    const copyButton = document.getElementById('copy');
+    const result = document.getElementById('result');
+    let currentNumber = '';
+
+    function generateNumber() {
+      const minimum = Number(minimumInput.value);
+      const maximum = Number(maximumInput.value);
+
+      if (!Number.isInteger(minimum) || !Number.isInteger(maximum) || minimum > maximum) {
+        result.textContent = '—';
+        copyButton.disabled = true;
+        return;
+      }
+
+      const random = crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296;
+      currentNumber = String(Math.floor(random * (maximum - minimum + 1)) + minimum);
+      result.textContent = currentNumber;
+      copyButton.disabled = false;
+    }
+
+    generateButton.addEventListener('click', generateNumber);
+    [minimumInput, maximumInput].forEach(input => {
+      input.addEventListener('keypress', event => {
+        if (event.key === 'Enter') generateNumber();
+      });
+    });
+
+    copyButton.addEventListener('click', async () => {
+      if (!currentNumber) return;
+      await navigator.clipboard.writeText(currentNumber);
+      copyButton.textContent = 'Copied';
+      setTimeout(() => copyButton.textContent = 'Copy number', 1200);
+    });
+  </script>
+</body>
+</html>

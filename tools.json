@@ -1,0 +1,26 @@
+[
+  {
+    "name": "QR Generator",
+    "file": "qr-generator.html",
+    "description": "Create high-resolution QR codes and downloadable cards.",
+    "icon": "QR"
+  },
+  {
+    "name": "Random Number Generator",
+    "file": "random-number-generator.html",
+    "description": "Generate a random integer within a custom range.",
+    "icon": "#"
+  },
+  {
+    "name": "Pomodoro Timer",
+    "file": "pomodoro-timer.html",
+    "description": "Focus with customizable work and break sessions.",
+    "icon": "25"
+  },
+  {
+    "name": "CSV Viewer & Converter",
+    "file": "csv-viewer-converter.html",
+    "description": "View, search, and convert CSV files locally.",
+    "icon": "CSV"
+  }
+]

@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tools</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    :root { color-scheme: light; }
+    body {
+      min-height: 100vh;
+      min-height: 100dvh;
+      background: #fff;
+      color: #1d1d1f;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+    .page {
+      width: 100%;
+      min-height: 100vh;
+      min-height: 100dvh;
+      padding: clamp(28px, 6vw, 76px) clamp(20px, 8vw, 140px);
+    }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      margin-bottom: clamp(34px, 6vw, 72px);
+    }
+    h1 {
+      font-size: clamp(34px, 5vw, 64px);
+      line-height: .98;
+      letter-spacing: -2px;
+      font-weight: 600;
+    }
+    .intro {
+      max-width: 480px;
+      margin-top: 18px;
+      color: #6e6e73;
+      font-size: 16px;
+      line-height: 1.5;
+    }
+    .privacy {
+      margin-top: 12px;
+      color: #007aff;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .count {
+      color: #8e8e93;
+      font-size: 14px;
+      white-space: nowrap;
+      text-align: right;
+    }
+    .search-wrap {
+      width: min(100%, 420px);
+      margin: 0;
+    }
+    .header-actions { display: flex; flex-direction: column; align-items: flex-end; gap: 14px; width: min(100%, 420px); }
+    .search {
+      width: 100%;
+      padding: 16px 18px;
+      border: 0;
+      outline: 0;
+      border-radius: 0;
+      background: #f5f5f7;
+      color: #1d1d1f;
+      font-size: 17px;
+    }
+    .search:focus { background: #ededf2; }
+    .tools-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      gap: 16px;
+      max-width: 1120px;
+    }
+    .tool {
+      min-height: 180px;
+      padding: 24px;
+      background: #f5f5f7;
+      color: #1d1d1f;
+      text-decoration: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      transition: background .18s, transform .18s;
+    }
+    .tool:hover { background: #ededf2; transform: translateY(-2px); }
+    .tool-icon {
+      width: 38px;
+      height: 38px;
+      display: grid;
+      place-items: center;
+      background: #007aff;
+      color: #fff;
+      font-size: 18px;
+      font-weight: 600;
+    }
+    .tool-name {
+      margin-top: 28px;
+      font-size: 20px;
+      font-weight: 600;
+      letter-spacing: -.4px;
+    }
+    .tool-description {
+      margin-top: 8px;
+      color: #6e6e73;
+      font-size: 14px;
+      line-height: 1.4;
+    }
+    .tool-arrow {
+      margin-top: 18px;
+      color: #007aff;
+      font-size: 18px;
+    }
+    .empty {
+      color: #8e8e93;
+      font-size: 15px;
+      padding: 30px 0;
+    }
+    .note {
+      margin-top: 42px;
+      color: #8e8e93;
+      font-size: 12px;
+    }
+    @media (max-width: 600px) {
+      .topbar { display: block; }
+      .header-actions { width: 100%; align-items: stretch; margin-top: 24px; }
+      .count { text-align: left; }
+      .tools-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="topbar">
+      <div>
+        <h1>Digi Tools</h1>
+        <p class="intro">A simple home for the tools you use. Search by name or description and open one with a click.</p>
+        <p class="privacy">Your data never leaves this page.</p>
+      </div>
+      <div class="header-actions">
+        <div class="search-wrap">
+          <input class="search" id="search" type="search" placeholder="Search tools..." autocomplete="off" aria-label="Search tools">
+        </div>
+        <div class="count" id="count"></div>
+      </div>
+    </header>
+
+    <section class="tools-grid" id="tools-grid" aria-live="polite"></section>
+  </main>
+
+  <script>
+    const fallbackTools = [
+      {
+        name: 'QR Generator',
+        file: 'qr-generator.html',
+        description: 'Create high-resolution QR codes and downloadable cards.',
+        icon: 'QR'
+      },
+      {
+        name: 'Random Number Generator',
+        file: 'random-number-generator.html',
+        description: 'Generate a random integer within a custom range.',
+        icon: '#'
+      },
+      {
+        name: 'Pomodoro Timer',
+        file: 'pomodoro-timer.html',
+        description: 'Focus with customizable work and break sessions.',
+        icon: '25'
+      },
+      {
+        name: 'CSV Viewer & Converter',
+        file: 'csv-viewer-converter.html',
+        description: 'View, search, and convert CSV files locally.',
+        icon: 'CSV'
+      }
+    ];
+
+    const grid = document.getElementById('tools-grid');
+    const search = document.getElementById('search');
+    const count = document.getElementById('count');
+    let tools = [];
+
+    function render() {
+      const query = search.value.trim().toLowerCase();
+      const visible = tools.filter(tool => {
+        const searchable = `${tool.name} ${tool.description || ''} ${tool.file}`.toLowerCase();
+        return searchable.includes(query);
+      });
+
+      count.textContent = `${visible.length} ${visible.length === 1 ? 'tool' : 'tools'}`;
+      grid.innerHTML = '';
+
+      if (!visible.length) {
+        grid.innerHTML = '<p class="empty">No tools found.</p>';
+        return;
+      }
+
+      visible.forEach(tool => {
+        const link = document.createElement('a');
+        link.className = 'tool';
+        link.href = tool.file;
+        link.innerHTML = `
+          <div>
+            <div class="tool-icon">${tool.icon || '↗'}</div>
+            <div class="tool-name"></div>
+            <div class="tool-description"></div>
+          </div>
+          <div class="tool-arrow">Open&nbsp; →</div>
+        `;
+        link.querySelector('.tool-name').textContent = tool.name;
+        link.querySelector('.tool-description').textContent = tool.description || '';
+        grid.appendChild(link);
+      });
+    }
+
+    search.addEventListener('input', render);
+
+    fetch('tools.json')
+      .then(response => {
+        if (!response.ok) throw new Error('Manifest unavailable');
+        return response.json();
+      })
+      .then(data => {
+        tools = Array.isArray(data) ? data : fallbackTools;
+        render();
+      })
+      .catch(() => {
+        // This fallback also allows the page to work when opened directly as file://.
+        tools = fallbackTools;
+        render();
+      });
+  </script>
+</body>
+</html>

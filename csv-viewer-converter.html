@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CSV Viewer & Converter</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    :root { color-scheme: light; }
+    body {
+      min-height: 100vh;
+      min-height: 100dvh;
+      background: #fff;
+      color: #1d1d1f;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+    .page { min-height: 100vh; min-height: 100dvh; padding: clamp(24px, 5vw, 64px) clamp(20px, 6vw, 100px); }
+    header { display: flex; justify-content: space-between; align-items: end; gap: 28px; margin-bottom: 34px; }
+    .eyebrow { color: #007aff; font-size: 13px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; margin-bottom: 10px; }
+    h1 { font-size: clamp(30px, 4vw, 52px); line-height: 1; letter-spacing: -1.8px; font-weight: 600; }
+    .status { color: #6e6e73; font-size: 13px; white-space: nowrap; }
+    .input-area { display: grid; grid-template-columns: 1fr auto auto; gap: 12px; max-width: 1100px; margin-bottom: 12px; align-items: center; }
+    input, select {
+      width: 100%; padding: 13px 14px; border: 0; border-radius: 0; outline: 0;
+      background: #f5f5f7; color: #1d1d1f; font: inherit; font-size: 15px;
+    }
+    input:focus, select:focus { background: #ededf2; }
+    button {
+      border: 0; border-radius: 0; padding: 13px 18px; cursor: pointer;
+      background: #007aff; color: #fff; font: inherit; font-size: 14px; font-weight: 500;
+    }
+    button:hover { background: #0062cc; }
+    button.secondary { background: #f5f5f7; color: #1d1d1f; }
+    button.secondary:hover { background: #ededf2; }
+    .file-label { display: inline-block; padding: 10px 15px; background: #f5f5f7; color: #1d1d1f; cursor: pointer; font-size: 14px; }
+    .file-label:hover { background: #ededf2; }
+    #file { display: none; }
+    .privacy { color: #8e8e93; font-size: 12px; margin-bottom: 30px; }
+    .toolbar { display: none; grid-template-columns: minmax(180px, 1fr) 160px auto auto; gap: 10px; margin-bottom: 14px; max-width: 1100px; }
+    .toolbar.visible { display: grid; }
+    .table-wrap { display: none; width: 100%; max-height: 58vh; overflow: auto; background: #f5f5f7; }
+    .table-wrap.visible { display: block; }
+    table { width: 100%; border-collapse: collapse; min-width: 640px; font-size: 13px; background: #fff; }
+    th, td { max-width: 320px; padding: 12px 14px; text-align: left; vertical-align: top; border-bottom: 1px solid #f0f0f2; overflow-wrap: anywhere; }
+    th { position: sticky; top: 0; z-index: 1; background: #f5f5f7; color: #1d1d1f; font-weight: 600; }
+    td { color: #4a4a4f; }
+    .empty { padding: 50px 20px; color: #8e8e93; font-size: 14px; text-align: center; }
+    .error { color: #d93025; font-size: 13px; margin-bottom: 16px; }
+    .info { color: #6e6e73; font-size: 13px; margin: 12px 0; }
+    @media (max-width: 760px) {
+      header { display: block; }
+      .status { margin-top: 14px; }
+      .input-area { grid-template-columns: 1fr; }
+      .toolbar { grid-template-columns: 1fr 1fr; }
+      .toolbar input { grid-column: 1 / -1; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header>
+      <div>
+        <div class="eyebrow">Digi Tools</div>
+        <h1>CSV Viewer & Converter</h1>
+      </div>
+      <div class="status" id="status">No file loaded</div>
+    </header>
+
+    <div class="input-area">
+      <input id="url" type="url" placeholder="Paste a public CSV URL (optional)">
+      <button id="load-url">Load URL</button>
+      <label class="file-label" for="file">Choose local CSV file</label>
+      <input id="file" type="file" accept=".csv,text/csv">
+    </div>
+    <p class="privacy">Files are processed in your browser. URL loading requests the address directly and requires CORS permission.</p>
+    <p class="error" id="error" hidden></p>
+
+    <section class="toolbar" id="toolbar">
+      <input id="search" type="search" placeholder="Search rows...">
+      <select id="delimiter" aria-label="Delimiter">
+        <option value="auto">Auto delimiter</option>
+        <option value=",">Comma (,)</option>
+        <option value=";">Semicolon (;)</option>
+        <option value="	">Tab</option>
+        <option value="|">Pipe (|)</option>
+      </select>
+      <button class="secondary" id="download-csv">Download CSV</button>
+      <button id="download-json">Download JSON</button>
+    </section>
+
+    <p class="info" id="info" hidden></p>
+    <section class="table-wrap" id="table-wrap">
+      <div class="empty">Load a CSV file or URL to see the data.</div>
+    </section>
+  </main>
+
+  <script>
+    const fileInput = document.getElementById('file');
+    const urlInput = document.getElementById('url');
+    const loadUrlButton = document.getElementById('load-url');
+    const status = document.getElementById('status');
+    const error = document.getElementById('error');
+    const toolbar = document.getElementById('toolbar');
+    const tableWrap = document.getElementById('table-wrap');
+    const searchInput = document.getElementById('search');
+    const delimiterInput = document.getElementById('delimiter');
+    const info = document.getElementById('info');
+    const downloadCsv = document.getElementById('download-csv');
+    const downloadJson = document.getElementById('download-json');
+
+    let rawText = '';
+    let headers = [];
+    let rows = [];
+    let delimiter = ',';
+    let parseRequest = 0;
+    const MAX_BYTES = 20 * 1024 * 1024;
+    const MAX_RENDER_ROWS = 5000;
+
+    const parserWorker = new Worker(URL.createObjectURL(new Blob([`
+      self.onmessage = function(event) {
+        const { text, separator, requestId } = event.data;
+        const result = [];
+        let row = [], cell = '', quoted = false;
+        for (let i = 0; i < text.length; i++) {
+          const char = text[i];
+          const next = text[i + 1];
+          if (char === '"' && quoted && next === '"') { cell += '"'; i++; }
+          else if (char === '"') quoted = !quoted;
+          else if (char === separator && !quoted) { row.push(cell); cell = ''; }
+          else if ((char === '\\n' || char === '\\r') && !quoted) {
+            if (char === '\\r' && next === '\\n') i++;
+            row.push(cell); cell = '';
+            if (row.some(value => value.trim() !== '')) result.push(row);
+            row = [];
+          } else cell += char;
+        }
+        if (cell || row.length) {
+          row.push(cell);
+          if (row.some(value => value.trim() !== '')) result.push(row);
+        }
+        self.postMessage({ requestId, result });
+      };
+    `], { type: 'application/javascript' })));
+
+    function parseInWorker(text, separator) {
+      return new Promise((resolve, reject) => {
+        const requestId = ++parseRequest;
+        const onMessage = event => {
+          if (event.data.requestId !== requestId) return;
+          parserWorker.removeEventListener('message', onMessage);
+          resolve(event.data.result);
+        };
+        parserWorker.addEventListener('message', onMessage);
+        parserWorker.postMessage({ text, separator, requestId });
+        setTimeout(() => {
+          parserWorker.removeEventListener('message', onMessage);
+          reject(new Error('The CSV took too long to process.'));
+        }, 15000);
+      });
+    }
+
+    function showError(message) {
+      error.textContent = message;
+      error.hidden = false;
+    }
+
+    function clearError() {
+      error.hidden = true;
+      error.textContent = '';
+    }
+
+    function detectDelimiter(text) {
+      const firstLine = text.split(/\r?\n/).find(line => line.trim()) || '';
+      const candidates = [',', ';', '\t', '|'];
+      return candidates.reduce((best, item) =>
+        (firstLine.split(item).length > firstLine.split(best).length ? item : best), ',');
+    }
+
+    function parseCSV(text, separator) {
+      const result = [];
+      let row = [], cell = '', quoted = false;
+      for (let i = 0; i < text.length; i++) {
+        const char = text[i];
+        const next = text[i + 1];
+        if (char === '"' && quoted && next === '"') { cell += '"'; i++; }
+        else if (char === '"') quoted = !quoted;
+        else if (char === separator && !quoted) { row.push(cell); cell = ''; }
+        else if ((char === '\n' || char === '\r') && !quoted) {
+          if (char === '\r' && next === '\n') i++;
+          row.push(cell); cell = '';
+          if (row.some(value => value.trim() !== '')) result.push(row);
+          row = [];
+        } else cell += char;
+      }
+      if (cell || row.length) {
+        row.push(cell);
+        if (row.some(value => value.trim() !== '')) result.push(row);
+      }
+      return result;
+    }
+
+    async function parseAndRender() {
+      delimiter = delimiterInput.value === 'auto' ? detectDelimiter(rawText) : delimiterInput.value;
+      const parsed = await parseInWorker(rawText, delimiter);
+      if (!parsed.length) throw new Error('The CSV is empty.');
+      headers = parsed[0].map((value, index) => value.trim() || `Column ${index + 1}`);
+      rows = parsed.slice(1).map(row => headers.map((_, index) => row[index] ?? ''));
+      renderTable();
+      toolbar.classList.add('visible');
+      tableWrap.classList.add('visible');
+      info.hidden = false;
+      info.textContent = `${rows.length.toLocaleString()} rows · ${headers.length} columns`;
+    }
+
+    function renderTable() {
+      const query = searchInput.value.trim().toLowerCase();
+      const visibleRows = rows
+        .filter(row => row.some(value => value.toLowerCase().includes(query)))
+        .slice(0, MAX_RENDER_ROWS);
+      const table = document.createElement('table');
+      const thead = document.createElement('thead');
+      const headRow = document.createElement('tr');
+      headers.forEach(header => {
+        const th = document.createElement('th');
+        th.textContent = header;
+        headRow.appendChild(th);
+      });
+      thead.appendChild(headRow);
+      table.appendChild(thead);
+      const tbody = document.createElement('tbody');
+      visibleRows.forEach(row => {
+        const tr = document.createElement('tr');
+        row.forEach(value => {
+          const td = document.createElement('td');
+          td.textContent = value;
+          tr.appendChild(td);
+        });
+        tbody.appendChild(tr);
+      });
+      table.appendChild(tbody);
+      tableWrap.innerHTML = '';
+      tableWrap.appendChild(table);
+    }
+
+    async function loadText(text, name) {
+      clearError();
+      try {
+        if (new Blob([text]).size > MAX_BYTES) {
+          throw new Error('This CSV is larger than 20 MB. Please use a smaller file.');
+        }
+        rawText = text.replace(/^\uFEFF/, '');
+        await parseAndRender();
+        status.textContent = name;
+      } catch (err) {
+        showError(err.message || 'Could not read the CSV.');
+      }
+    }
+
+    fileInput.addEventListener('change', () => {
+      const file = fileInput.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => loadText(reader.result, file.name);
+      reader.onerror = () => showError('Could not read that file.');
+      reader.readAsText(file);
+    });
+
+    loadUrlButton.addEventListener('click', async () => {
+      const url = urlInput.value.trim();
+      if (!url) return;
+      clearError();
+      loadUrlButton.disabled = true;
+      loadUrlButton.textContent = 'Loading...';
+      try {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 15000);
+        const response = await fetch(url, { signal: controller.signal });
+        clearTimeout(timeout);
+        if (!response.ok) throw new Error(`Request failed (${response.status}).`);
+        await loadText(await response.text(), new URL(url).hostname);
+      } catch (err) {
+        showError('Could not load this URL. It may not allow browser access (CORS).');
+      } finally {
+        loadUrlButton.disabled = false;
+        loadUrlButton.textContent = 'Load URL';
+      }
+    });
+
+    searchInput.addEventListener('input', renderTable);
+    delimiterInput.addEventListener('change', async () => {
+      if (rawText) {
+        try { await parseAndRender(); }
+        catch (err) { showError(err.message || 'Could not parse the CSV.'); }
+      }
+    });
+
+    function download(content, filename, type) {
+      const blob = new Blob([content], { type });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = filename;
+      link.click();
+      URL.revokeObjectURL(link.href);
+    }
+
+    downloadCsv.addEventListener('click', () => download(rawText, 'data.csv', 'text/csv'));
+    downloadJson.addEventListener('click', () => {
+      const data = rows.map(row => Object.fromEntries(headers.map((header, index) => [header, row[index]])));
+      download(JSON.stringify(data, null, 2), 'data.json', 'application/json');
+    });
+  </script>
+</body>
+</html>
