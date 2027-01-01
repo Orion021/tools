@@ -117,14 +117,14 @@
     .key.zero { grid-column: span 2; }
 
     .advanced-row {
-      display: none;
+      display: none !important;
       grid-template-columns: repeat(4, 1fr);
       gap: 1px;
       background: #d2d2d7;
       padding: 1px;
       border-top: 1px solid #d2d2d7;
     }
-    .advanced-row.visible { display: grid; }
+    .advanced-row.visible { display: grid !important; }
 
     .hint { padding: 14px 24px 20px; text-align: center; color: #8e8e93; font-size: 12px; }
 
@@ -353,12 +353,18 @@
       else if (btn.dataset.action === 'percent') percent();
     });
 
+    function toggleAdvanced(checked) {
+      advancedRow.classList.toggle('visible', checked);
+      // Fallback direct style manipulation
+      advancedRow.style.display = checked ? 'grid' : 'none';
+    }
+
     advancedMode.addEventListener('change', () => {
-      advancedRow.classList.toggle('visible', advancedMode.checked);
+      toggleAdvanced(advancedMode.checked);
     });
 
     // Ensure initial state
-    advancedRow.classList.toggle('visible', advancedMode.checked);
+    toggleAdvanced(advancedMode.checked);
 
     window.addEventListener('keydown', event => {
       if ((event.key >= '0' && event.key <= '9') || event.key === '.') inputNumber(event.key);
