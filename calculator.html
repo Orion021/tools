@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Calculator</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    :root { color-scheme: light; }
+    body {
+      min-height: 100vh;
+      min-height: 100dvh;
+      background: #fff;
+      color: #1d1d1f;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+    .page {
+      min-height: 100vh;
+      min-height: 100dvh;
+      padding: clamp(16px, 3vw, 32px);
+      display: grid;
+      place-items: center;
+    }
+    .card {
+      width: 100%;
+      max-width: 100%;
+      min-width: min(90vw, 520px);
+      background: #f5f5f7;
+      border-radius: 0;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 20px 24px 12px;
+      border-bottom: 1px solid #e5e5e7;
+    }
+    h1 { font-size: clamp(22px, 3vw, 32px); letter-spacing: -0.8px; font-weight: 600; }
+    .mode-toggle {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      color: #6e6e73;
+    }
+    .mode-toggle input { display: none; }
+    .mode-toggle .switch {
+      width: 44px;
+      height: 24px;
+      background: #d2d2d7;
+      border-radius: 12px;
+      position: relative;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .mode-toggle input:checked + .switch { background: #007aff; }
+    .mode-toggle .switch::after {
+      content: '';
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 20px;
+      height: 20px;
+      background: #fff;
+      border-radius: 50%;
+      transition: transform 0.2s;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+    }
+    .mode-toggle input:checked + .switch::after { transform: translateX(20px); }
+    .mode-toggle .label { font-weight: 500; }
+    .mode-toggle .label.basic { color: #1d1d1f; }
+    .mode-toggle .label.advanced { color: #8e8e93; }
+    .mode-toggle input:checked ~ .label.basic { color: #8e8e93; }
+    .mode-toggle input:checked ~ .label.advanced { color: #1d1d1f; }
+
+    .display {
+      padding: 28px 32px;
+      background: #fff;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      border-bottom: 1px solid #e5e5e7;
+    }
+    .expression { color: #8e8e93; font-size: 16px; min-height: 24px; word-break: break-all; }
+    .result { color: #1d1d1f; font-size: clamp(40px, 7vw, 64px); font-weight: 600; letter-spacing: -2px; overflow-wrap: anywhere; }
+
+    .keypad-wrapper {
+      display: grid;
+      grid-template-columns: 1fr;
+      background: #d2d2d7;
+    }
+    .keypad {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 1px;
+      background: #d2d2d7;
+      padding: 1px;
+    }
+    .keypad.extended { grid-template-columns: repeat(5, 1fr); }
+
+    .key {
+      background: #fff;
+      border: 0;
+      padding: 20px 0;
+      font: inherit;
+      font-size: 20px;
+      font-weight: 500;
+      color: #1d1d1f;
+      cursor: pointer;
+      transition: background 0.1s;
+    }
+    .key:hover { background: #f0f0f2; }
+    .key:active { background: #e5e5e7; }
+    .key.operator { background: #f5f5f7; color: #007aff; }
+    .key.operator:hover { background: #e8e8ed; }
+    .key.action { background: #007aff; color: #fff; }
+    .key.action:hover { background: #0062cc; }
+    .key.fn { background: #f5f5f7; color: #6e6e73; font-size: 15px; }
+    .key.fn:hover { background: #e8e8ed; color: #1d1d1f; }
+    .key.zero { grid-column: span 2; }
+    .key.extra { display: none; }
+    .keypad.extended .key.extra { display: block; }
+
+    .hint { padding: 14px 24px 20px; text-align: center; color: #8e8e93; font-size: 12px; }
+
+    @media (max-width: 600px) {
+      .page { padding: 12px; }
+      .key { padding: 16px 0; font-size: 18px; }
+      .keypad { grid-template-columns: repeat(4, 1fr); }
+      .keypad.extended { grid-template-columns: repeat(5, 1fr); }
+      .key.fn { font-size: 13px; padding: 14px 0; }
+      .mode-toggle .switch { width: 40px; height: 22px; }
+      .mode-toggle .switch::after { width: 18px; height: 18px; }
+      .mode-toggle input:checked + .switch::after { transform: translateX(18px); }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <div class="card">
+      <header>
+        <h1>Calculator</h1>
+        <div class="mode-toggle">
+          <input type="checkbox" id="advanced-mode" aria-label="Advanced mode">
+          <div class="switch"></div>
+          <span class="label basic">Basic</span>
+          <span class="label advanced">Advanced</span>
+        </div>
+      </header>
+      <div class="display">
+        <div class="expression" id="expression" aria-hidden="true"></div>
+        <div class="result" id="result" aria-live="polite">0</div>
+      </div>
+      <div class="keypad-wrapper">
+        <div class="keypad" id="keypad">
+          <!-- Row 1 -->
+          <button class="key action" data-action="clear">C</button>
+          <button class="key operator" data-action="backspace">⌫</button>
+          <button class="key operator" data-action="percent">%</button>
+          <button class="key operator" data-operator="/">÷</button>
+
+          <!-- Row 2 -->
+          <button class="key" data-value="7">7</button>
+          <button class="key" data-value="8">8</button>
+          <button class="key" data-value="9">9</button>
+          <button class="key operator" data-operator="*">×</button>
+
+          <!-- Row 3 -->
+          <button class="key" data-value="4">4</button>
+          <button class="key" data-value="5">5</button>
+          <button class="key" data-value="6">6</button>
+          <button class="key operator" data-operator="-">−</button>
+
+          <!-- Row 4 -->
+          <button class="key" data-value="1">1</button>
+          <button class="key" data-value="2">2</button>
+          <button class="key" data-value="3">3</button>
+          <button class="key operator" data-operator="+">+</button>
+
+          <!-- Row 5 -->
+          <button class="key zero" data-value="0">0</button>
+          <button class="key" data-value=".">.</button>
+          <button class="key action" data-action="equals">=</button>
+
+          <!-- Advanced keys (hidden by default) -->
+          <button class="key fn extra" data-fn="sin">sin</button>
+          <button class="key fn extra" data-fn="cos">cos</button>
+          <button class="key fn extra" data-fn="tan">tan</button>
+          <button class="key fn extra" data-fn="log">log</button>
+          <button class="key fn extra" data-fn="ln">ln</button>
+          <button class="key fn extra" data-fn="sqrt">√</button>
+          <button class="key fn extra" data-fn="pow">xʸ</button>
+          <button class="key fn extra" data-fn="pi">π</button>
+          <button class="key fn extra" data-fn="e">e</button>
+          <button class="key fn extra" data-fn="factorial">x!</button>
+          <button class="key fn extra" data-fn="exp">eˣ</button>
+          <button class="key fn extra" data-fn="reciprocal">1/x</button>
+        </div>
+      </div>
+      <p class="hint">Runs locally in your browser. No data leaves this page.</p>
+    </div>
+  </main>
+
+  <script>
+    const expressionEl = document.getElementById('expression');
+    const resultEl = document.getElementById('result');
+    const keypadEl = document.getElementById('keypad');
+    const advancedMode = document.getElementById('advanced-mode');
+
+    let current = '0';
+    let previous = '';
+    let operator = null;
+    let resetNext = false;
+    let angleMode = 'deg';
+
+    function formatNumber(value) {
+      if (value === '' || value === '-' || value === 'Error') return value;
+      const parts = value.toString().split('.');
+      parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+      return parts.join('.');
+    }
+
+    function updateDisplay() {
+      resultEl.textContent = formatNumber(current) || '0';
+      if (previous && operator) {
+        const opSymbol = operator === '*' ? '×' : operator === '/' ? '÷' : operator === 'pow' ? '^' : operator;
+        expressionEl.textContent = `${formatNumber(previous)} ${opSymbol}`;
+      } else {
+        expressionEl.textContent = '';
+      }
+    }
+
+    function inputNumber(value) {
+      if (resetNext) {
+        current = value === '.' ? '0.' : value;
+        resetNext = false;
+      } else if (value === '.' && current.includes('.')) {
+        return;
+      } else if (current === '0' && value !== '.') {
+        current = value;
+      } else {
+        current += value;
+      }
+      updateDisplay();
+    }
+
+    function inputOperator(nextOperator) {
+      if (operator && !resetNext) calculate();
+      previous = current;
+      operator = nextOperator;
+      resetNext = true;
+      updateDisplay();
+    }
+
+    function calculate() {
+      if (!operator || resetNext) return;
+      const prev = parseFloat(previous);
+      const curr = parseFloat(current);
+      if (isNaN(prev) || isNaN(curr)) return;
+      let result;
+      switch (operator) {
+        case '+': result = prev + curr; break;
+        case '-': result = prev - curr; break;
+        case '*': result = prev * curr; break;
+        case '/': result = curr !== 0 ? prev / curr : 'Error'; break;
+        case 'pow': result = Math.pow(prev, curr); break;
+      }
+      if (result === 'Error' || !isFinite(result)) {
+        current = 'Error';
+        previous = '';
+        operator = null;
+        resetNext = true;
+      } else {
+        current = String(result);
+        previous = '';
+        operator = null;
+        resetNext = true;
+      }
+      updateDisplay();
+    }
+
+    function applyFunction(fn) {
+      const value = parseFloat(current);
+      if (isNaN(value)) return;
+      let result;
+      const rad = angleMode === 'deg' ? value * Math.PI / 180 : value;
+      switch (fn) {
+        case 'sin': result = Math.sin(rad); break;
+        case 'cos': result = Math.cos(rad); break;
+        case 'tan': result = Math.tan(rad); break;
+        case 'log': result = value > 0 ? Math.log10(value) : 'Error'; break;
+        case 'ln': result = value > 0 ? Math.log(value) : 'Error'; break;
+        case 'sqrt': result = value >= 0 ? Math.sqrt(value) : 'Error'; break;
+        case 'pow': inputOperator('pow'); return;
+        case 'pi': result = Math.PI; break;
+        case 'e': result = Math.E; break;
+        case 'factorial': result = value >= 0 && Number.isInteger(value) ? factorial(value) : 'Error'; break;
+        case 'exp': result = Math.exp(value); break;
+        case 'reciprocal': result = value !== 0 ? 1 / value : 'Error'; break;
+      }
+      if (result === 'Error' || !isFinite(result)) {
+        current = 'Error';
+      } else {
+        current = String(result);
+      }
+      previous = '';
+      operator = null;
+      resetNext = true;
+      updateDisplay();
+    }
+
+    function factorial(n) {
+      if (n > 170) return Infinity;
+      let r = 1;
+      for (let i = 2; i <= n; i++) r *= i;
+      return r;
+    }
+
+    function clearAll() {
+      current = '0';
+      previous = '';
+      operator = null;
+      resetNext = false;
+      updateDisplay();
+    }
+
+    function backspace() {
+      if (resetNext || current === 'Error') return;
+      current = current.length > 1 ? current.slice(0, -1) : '0';
+      updateDisplay();
+    }
+
+    function percent() {
+      if (current === 'Error') return;
+      current = String(parseFloat(current) / 100);
+      updateDisplay();
+    }
+
+    document.querySelector('.keypad-wrapper').addEventListener('click', event => {
+      const btn = event.target.closest('button');
+      if (!btn) return;
+      if (btn.dataset.value !== undefined) inputNumber(btn.dataset.value);
+      else if (btn.dataset.operator) inputOperator(btn.dataset.operator);
+      else if (btn.dataset.fn) applyFunction(btn.dataset.fn);
+      else if (btn.dataset.action === 'equals') calculate();
+      else if (btn.dataset.action === 'clear') clearAll();
+      else if (btn.dataset.action === 'backspace') backspace();
+      else if (btn.dataset.action === 'percent') percent();
+    });
+
+    advancedMode.addEventListener('change', () => {
+      keypadEl.classList.toggle('extended', advancedMode.checked);
+    });
+
+    window.addEventListener('keydown', event => {
+      if ((event.key >= '0' && event.key <= '9') || event.key === '.') inputNumber(event.key);
+      else if (event.key === '+' || event.key === '-') inputOperator(event.key);
+      else if (event.key === '*') inputOperator('*');
+      else if (event.key === '/') { event.preventDefault(); inputOperator('/'); }
+      else if (event.key === 'Enter' || event.key === '=') { event.preventDefault(); calculate(); }
+      else if (event.key === 'Escape') clearAll();
+      else if (event.key === 'Backspace') backspace();
+      else if (event.key === '%') percent();
+    });
+
+    updateDisplay();
+  </script>
+</body>
+</html>
