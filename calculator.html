@@ -357,6 +357,9 @@
       advancedRow.classList.toggle('visible', advancedMode.checked);
     });
 
+    // Ensure initial state
+    advancedRow.classList.toggle('visible', advancedMode.checked);
+
     window.addEventListener('keydown', event => {
       if ((event.key >= '0' && event.key <= '9') || event.key === '.') inputNumber(event.key);
       else if (event.key === '+' || event.key === '-') inputOperator(event.key);
