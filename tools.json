@@ -22,5 +22,11 @@
     "file": "csv-viewer-converter.html",
     "description": "View, search, and convert CSV files locally.",
     "icon": "CSV"
+  },
+  {
+    "name": "Calculator",
+    "file": "calculator.html",
+    "description": "Basic arithmetic calculator with keyboard support.",
+    "icon": "±"
   }
 ]
